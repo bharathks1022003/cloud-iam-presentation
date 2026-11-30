@@ -1,0 +1,2112 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud IAM Permission Analyzer — 3D PBL Presentation</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans, Inter, and JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#050816',
+            panel: '#0b1126',
+            cyberCyan: '#06b6d4',
+            cyberIndigo: '#6366f1',
+            riskRed: '#f43f5e',
+            safeEmerald: '#10b981',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Three.js (r128) & Lucide Icons via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --bg-obsidian: #050816;
+      --accent-cyan: #06b6d4;
+      --accent-indigo: #6366f1;
+      --accent-red: #f43f5e;
+      --accent-emerald: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-obsidian);
+      color: #f8fafc;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Fullscreen Interactive 3D Canvas */
+    #webgl-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      display: block;
+      cursor: grab;
+    }
+    #webgl-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Fallback ambient radial gradient if WebGL is unavailable or slow */
+    #bg-fallback {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.22), transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(6, 182, 212, 0.2), transparent 45%),
+        linear-gradient(180deg, #050816 0%, #090f24 100%);
+      transition: background 0.8s ease;
+    }
+
+    /* Subtle dark vignette overlay so text stays razor sharp on classroom projectors */
+    .vignette-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: radial-gradient(circle at center, rgba(5, 8, 22, 0.18) 0%, rgba(5, 8, 22, 0.72) 100%);
+    }
+
+    /* Crisp Glassmorphism Cards */
+    .glass-card {
+      background: rgba(10, 16, 38, 0.74);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .glass-nav {
+      background: rgba(5, 8, 22, 0.78);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    /* Presentation Slide Structure */
+    .presentation-section {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      padding: 6.5rem 1.25rem 6.5rem 1.25rem;
+      pointer-events: none; /* Allows clicking/dragging 3D background in empty areas */
+    }
+
+    .presentation-section > .section-inner {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+    }
+
+    /* Focused Slide Deck Mode */
+    body.focus-mode {
+      overflow: hidden;
+    }
+    body.focus-mode .presentation-section {
+      display: none;
+      min-height: 100vh;
+      height: 100vh;
+      overflow-y: auto;
+      align-items: flex-start;
+      padding-top: 5.5rem;
+      padding-bottom: 6.5rem;
+      animation: slideFadeIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    body.focus-mode .presentation-section.active-slide {
+      display: flex;
+    }
+    @media (min-width: 1024px) {
+      body.focus-mode .presentation-section.active-slide {
+        align-items: center;
+      }
+    }
+
+    @keyframes slideFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    /* Neon Text Gradient */
+    .text-gradient-cyber {
+      background: linear-gradient(135deg, #22d3ee 0%, #818cf8 55%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Pulse indicator for compromised simulation */
+    @keyframes dangerPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45); }
+      50% { box-shadow: 0 0 28px 6px rgba(244, 63, 94, 0.35); }
+    }
+    .danger-pulse {
+      animation: dangerPulse 1.6s infinite;
+    }
+
+    /* Custom Scrollbar for JSON editor & findings */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(99, 102, 241, 0.5);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(6, 182, 212, 0.8);
+    }
+
+    /* Risk Gauge SVG Transition */
+    #risk-gauge-arc {
+      transition: stroke-dashoffset 0.85s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.5s ease;
+    }
+
+    /* Active nav link underline */
+    .nav-link.active {
+      color: #22d3ee;
+      background: rgba(6, 182, 212, 0.14);
+      border-color: rgba(6, 182, 212, 0.38);
+    }
+
+    /* Active module pill */
+    .module-card.active {
+      border-color: #22d3ee;
+      background: rgba(6, 182, 212, 0.16);
+      transform: translateY(-3px);
+      box-shadow: 0 12px 30px rgba(6, 182, 212, 0.22);
+    }
+  </style>
+</head>
+<body class="font-sans selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Fallback Gradient Layer & Interactive Three.js 3D Canvas -->
+  <div id="bg-fallback"></div>
+  <canvas id="webgl-canvas" aria-label="Interactive 3D Cloud Security Core"></canvas>
+  <div class="vignette-overlay"></div>
+
+  <!-- Toast Notification Container (Replaces alert() cleanly) -->
+  <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== TOP STICKY GLASS NAVIGATION ==================== -->
+  <header class="glass-nav fixed top-0 left-0 right-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand / Topic Title -->
+      <button onclick="goToSlide(0)" class="flex items-center gap-2.5 text-left group focus:outline-none">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/25 group-hover:scale-105 transition">
+          <i data-lucide="shield-check" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="leading-tight">
+          <span class="font-display font-bold text-sm sm:text-base text-white block">IAM Analyzer</span>
+          <span class="text-[11px] font-medium text-cyan-300/90 hidden sm:block">PBL Cloud Security Demo</span>
+        </div>
+      </button>
+
+      <!-- Quick-Jump Chapter Links -->
+      <nav class="hidden lg:flex items-center gap-1.5" aria-label="Presentation Sections">
+        <button onclick="goToSlide(0)" data-nav="0" class="nav-link active px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 border border-transparent hover:text-white hover:bg-white/5 transition">01 Overview</button>
+        <button onclick="goToSlide(1)" data-nav="1" class="nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 border border-transparent hover:text-white hover:bg-white/5 transition">02 Problem</button>
+        <button onclick="goToSlide(2)" data-nav="2" class="nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 border border-transparent hover:text-white hover:bg-white/5 transition">03 Objective</button>
+        <button onclick="goToSlide(3)" data-nav="3" class="nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 border border-transparent hover:text-white hover:bg-white/5 transition">04 Modules</button>
+        <button onclick="goToSlide(4)" data-nav="4" class="nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 border border-transparent hover:text-white hover:bg-white/5 transition">05 Live Demo</button>
+        <button onclick="goToSlide(5)" data-nav="5" class="nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 border border-transparent hover:text-white hover:bg-white/5 transition">06 Tech Stack</button>
+        <button onclick="goToSlide(6)" data-nav="6" class="nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 border border-transparent hover:text-white hover:bg-white/5 transition">07 Outcome</button>
+      </nav>
+
+      <!-- Live 3D Core Status Indicator + Quick Demo CTA -->
+      <div class="flex items-center gap-2.5">
+        <div id="core-status-pill" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-xs font-medium text-cyan-300 transition-colors">
+          <span id="core-status-dot" class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+          <span id="core-status-text">3D Core: Guard Mode</span>
+        </div>
+        <button onclick="goToSlide(4)" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-500/25 transition flex items-center gap-1.5">
+          <i data-lucide="play" class="w-3.5 h-3.5"></i>
+          <span>Live Demo</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN PRESENTATION DECK ==================== -->
+  <main id="presentation-deck">
+
+    <!-- ================================================================
+         SLIDE 01: HERO — CLOUD IAM PERMISSION ANALYZER
+    ================================================================ -->
+    <section id="slide-0" data-slide="0" class="presentation-section active-slide">
+      <div class="section-inner">
+        <div class="grid lg:grid-cols-12 gap-8 items-center">
+          <!-- Main Hero Card -->
+          <div class="lg:col-span-7 glass-card rounded-3xl p-7 sm:p-10">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-indigo-200 text-xs sm:text-sm font-semibold mb-5">
+              <i data-lucide="sparkles" class="w-4 h-4 text-cyan-400"></i>
+              <span>Project-Based Learning (PBL) • Cloud Security</span>
+            </div>
+
+            <h1 class="font-display font-extrabold text-4xl sm:text-5xl lg:text-6xl tracking-tight text-white leading-[1.1] mb-4">
+              Cloud IAM <br />
+              <span class="text-gradient-cyber">Permission Analyzer</span>
+            </h1>
+
+            <p class="font-display text-lg sm:text-2xl font-semibold text-cyan-200/95 mb-5">
+              A Read-Only Security X-Ray for Cloud Permissions
+            </p>
+
+            <!-- Simple 1-sentence elevator pitch -->
+            <p class="text-slate-200 text-base sm:text-lg leading-relaxed mb-8 bg-slate-900/60 border-l-4 border-cyan-400 rounded-r-xl p-4">
+              Cloud IAM policies are the digital rulebooks that decide <strong class="text-white">who can access what</strong> in the cloud — our tool safely scans these JSON rules to catch overly broad access <strong class="text-cyan-300">before attackers can exploit it</strong>.
+            </p>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center gap-4 mb-8">
+              <button onclick="goToSlide(1)" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-semibold text-base shadow-xl shadow-cyan-500/25 transition transform hover:-translate-y-0.5 flex items-center gap-2">
+                <span>Start Guided Walkthrough</span>
+                <i data-lucide="arrow-right" class="w-5 h-5"></i>
+              </button>
+              <button onclick="goToSlide(4)" class="px-6 py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-base transition flex items-center gap-2">
+                <i data-lucide="terminal" class="w-5 h-5 text-cyan-300"></i>
+                <span>Jump to Live Demo</span>
+              </button>
+            </div>
+
+            <!-- Visual Badges -->
+            <div class="grid sm:grid-cols-3 gap-3">
+              <div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/30">
+                <i data-lucide="eye" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                <span class="text-xs sm:text-sm font-semibold text-emerald-200">Read-Only & Safe</span>
+              </div>
+              <div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-cyan-500/10 border border-cyan-400/30">
+                <i data-lucide="shield-off" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+                <span class="text-xs sm:text-sm font-semibold text-cyan-200">Zero Cloud Changes</span>
+              </div>
+              <div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-400/30">
+                <i data-lucide="gauge" class="w-4 h-4 text-indigo-400 shrink-0"></i>
+                <span class="text-xs sm:text-sm font-semibold text-indigo-200">Real-Time Risk Score</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Side Visual Showcase Hint (lets 3D core breathe clearly) -->
+          <div class="lg:col-span-5 flex flex-col justify-between gap-4">
+            <div class="glass-card rounded-3xl p-6 border-cyan-400/25">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-mono uppercase tracking-wider text-cyan-300">Interactive 3D Core</span>
+                <span class="px-2.5 py-1 rounded-full bg-white/10 text-[11px] text-slate-200 flex items-center gap-1">
+                  <i data-lucide="move" class="w-3 h-3 text-cyan-300"></i> Drag Background
+                </span>
+              </div>
+              <p class="text-sm text-slate-300 leading-relaxed mb-4">
+                Watch the glowing <strong class="text-white">3D Cloud Security Core</strong> behind the slides react live! It shifts color and orbit speed whenever we inspect risky wildcards or safe least-privilege policies.
+              </p>
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <button onclick="setCoreMood('default', 'Guard Mode')" class="px-2 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-xs font-semibold text-cyan-200 transition">
+                  Cyan<br/><span class="text-[10px] opacity-80">Normal</span>
+                </button>
+                <button onclick="setCoreMood('critical', 'High-Risk Alert')" class="px-2 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-xs font-semibold text-rose-200 transition">
+                  Crimson<br/><span class="text-[10px] opacity-80">Wildcard Risk</span>
+                </button>
+                <button onclick="setCoreMood('safe', 'Least Privilege')" class="px-2 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-xs font-semibold text-emerald-200 transition">
+                  Emerald<br/><span class="text-[10px] opacity-80">Safe Policy</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center shrink-0">
+                <i data-lucide="keyboard" class="w-6 h-6 text-indigo-300"></i>
+              </div>
+              <div>
+                <h3 class="font-display font-bold text-sm text-white">Presenter Friendly</h3>
+                <p class="text-xs sm:text-sm text-slate-300">Use <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-cyan-300 font-mono text-xs">←</kbd> <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-cyan-300 font-mono text-xs">→</kbd> arrow keys or the floating bar below to step through all 7 chapters.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SLIDE 02: THE PROBLEM STATEMENT (MASTER KEY ANALOGY)
+    ================================================================ -->
+    <section id="slide-1" data-slide="1" class="presentation-section">
+      <div class="section-inner">
+        <!-- Chapter Header -->
+        <div class="text-center max-w-4xl mx-auto mb-7">
+          <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-500/15 border border-rose-400/40 text-rose-300 text-xs font-bold uppercase tracking-wider mb-3">
+            <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Chapter 02 • The Problem Statement
+          </span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-5xl text-white mb-4">
+            Why Overly Permissive Policies Are Dangerous
+          </h2>
+          <div class="glass-card rounded-2xl px-6 py-4 inline-block border-rose-500/30">
+            <p class="text-base sm:text-xl font-medium text-rose-100">
+              “Overly permissive identity policies increase the impact of accidental or compromised credentials.”
+            </p>
+          </div>
+        </div>
+
+        <!-- Interactive Simulation Control -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 mb-7">
+          <button id="simulate-breach-btn" onclick="toggleBreachSimulation()" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 to-orange-500 hover:from-rose-500 hover:to-orange-400 text-white font-bold text-sm sm:text-base shadow-xl shadow-rose-600/30 transition transform hover:scale-[1.02] flex items-center gap-2.5">
+            <i data-lucide="zap" class="w-5 h-5"></i>
+            <span id="simulate-breach-text">Simulate Compromised Key</span>
+          </button>
+          <span class="text-xs sm:text-sm text-slate-300 glass-card px-4 py-2 rounded-xl">
+            Real-World Analogy: <strong class="text-cyan-300">The Master Key vs. Single Folder Key</strong>
+          </span>
+        </div>
+
+        <!-- Side-by-Side Analogy Comparison -->
+        <div class="grid md:grid-cols-2 gap-6">
+          <!-- LEFT CARD: DANGER (OVERLY PERMISSIVE) -->
+          <div id="danger-card" class="glass-card rounded-3xl p-6 sm:p-8 border-rose-500/40 transition-all duration-500">
+            <div class="flex items-start justify-between gap-3 mb-5">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center">
+                  <i data-lucide="key-round" class="w-6 h-6 text-rose-400"></i>
+                </div>
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wider text-rose-400">High Risk • Overly Permissive</span>
+                  <h3 class="font-display font-bold text-xl sm:text-2xl text-white">The Master Key</h3>
+                </div>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 font-mono text-xs font-bold">ADMIN *</span>
+            </div>
+
+            <!-- Code Snippet -->
+            <div class="bg-slate-950/90 border border-rose-500/30 rounded-2xl p-4 font-mono text-xs sm:text-sm text-slate-200 mb-5">
+              <span class="text-slate-400">{</span><br/>
+              &nbsp;&nbsp;<span class="text-cyan-300">"Effect"</span>: <span class="text-emerald-300">"Allow"</span>,<br/>
+              &nbsp;&nbsp;<span class="text-cyan-300">"Action"</span>: <span class="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 font-bold">"*"</span>, <span class="text-slate-500">// Every AWS action!</span><br/>
+              &nbsp;&nbsp;<span class="text-cyan-300">"Resource"</span>: <span class="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 font-bold">"*"</span> <span class="text-slate-500">// Every cloud resource!</span><br/>
+              <span class="text-slate-400">}</span>
+            </div>
+
+            <p class="text-slate-200 text-sm sm:text-base leading-relaxed mb-5">
+              Like giving a new intern the <strong class="text-rose-300">master key to every vault, server room, and bank account</strong> in the building. If that single key is leaked or misused, the entire cloud environment falls.
+            </p>
+
+            <!-- Blast Radius Visualization -->
+            <div class="bg-slate-950/70 rounded-2xl p-4 border border-slate-800">
+              <div class="flex items-center justify-between text-xs sm:text-sm font-semibold mb-2">
+                <span class="text-slate-300">Blast Radius if Stolen:</span>
+                <span id="danger-radius-label" class="text-rose-400 font-bold">100% Cloud Exposed</span>
+              </div>
+              <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden mb-3">
+                <div id="danger-radius-bar" class="h-full bg-gradient-to-r from-orange-500 to-rose-500 rounded-full transition-all duration-700" style="width: 35%"></div>
+              </div>
+              <div id="danger-services" class="grid grid-cols-4 gap-2 text-center text-[11px] font-mono">
+                <div class="svc-badge px-2 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 transition">S3 Data</div>
+                <div class="svc-badge px-2 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 transition">EC2 VMs</div>
+                <div class="svc-badge px-2 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 transition">IAM Users</div>
+                <div class="svc-badge px-2 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 transition">Databases</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT CARD: SAFE (LEAST PRIVILEGE) -->
+          <div id="safe-card" class="glass-card rounded-3xl p-6 sm:p-8 border-emerald-500/40 transition-all duration-500">
+            <div class="flex items-start justify-between gap-3 mb-5">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center">
+                  <i data-lucide="folder-lock" class="w-6 h-6 text-emerald-400"></i>
+                </div>
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Safe • Least Privilege</span>
+                  <h3 class="font-display font-bold text-xl sm:text-2xl text-white">Single Folder Key</h3>
+                </div>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-mono text-xs font-bold">SCOPED</span>
+            </div>
+
+            <!-- Code Snippet -->
+            <div class="bg-slate-950/90 border border-emerald-500/30 rounded-2xl p-4 font-mono text-xs sm:text-sm text-slate-200 mb-5 overflow-x-auto">
+              <span class="text-slate-400">{</span><br/>
+              &nbsp;&nbsp;<span class="text-cyan-300">"Effect"</span>: <span class="text-emerald-300">"Allow"</span>,<br/>
+              &nbsp;&nbsp;<span class="text-cyan-300">"Action"</span>: <span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 font-bold">"s3:GetObject"</span>,<br/>
+              &nbsp;&nbsp;<span class="text-cyan-300">"Resource"</span>: <span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 font-bold">"arn:aws:s3:::reports-bucket/*"</span><br/>
+              <span class="text-slate-400">}</span>
+            </div>
+
+            <p class="text-slate-200 text-sm sm:text-base leading-relaxed mb-5">
+              Like giving them <strong class="text-emerald-300">only the read-only key to the one folder</strong> they need for their job. Even if the credential leaks, attackers cannot delete files, launch servers, or steal admin access.
+            </p>
+
+            <!-- Blast Radius Visualization -->
+            <div class="bg-slate-950/70 rounded-2xl p-4 border border-slate-800">
+              <div class="flex items-center justify-between text-xs sm:text-sm font-semibold mb-2">
+                <span class="text-slate-300">Blast Radius if Stolen:</span>
+                <span id="safe-radius-label" class="text-emerald-400 font-bold">Isolated Single Bucket (5%)</span>
+              </div>
+              <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden mb-3">
+                <div id="safe-radius-bar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full transition-all duration-700" style="width: 8%"></div>
+              </div>
+              <div id="safe-services" class="grid grid-cols-4 gap-2 text-center text-[11px] font-mono">
+                <div class="safe-svc-badge px-2 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 transition">1 Bucket</div>
+                <div class="px-2 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">EC2 Safe</div>
+                <div class="px-2 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">IAM Safe</div>
+                <div class="px-2 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">DB Safe</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SLIDE 03: PROJECT OBJECTIVE
+    ================================================================ -->
+    <section id="slide-2" data-slide="2" class="presentation-section">
+      <div class="section-inner">
+        <div class="text-center max-w-4xl mx-auto mb-10">
+          <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-xs font-bold uppercase tracking-wider mb-3">
+            <i data-lucide="target" class="w-3.5 h-3.5"></i> Chapter 03 • Project Objective
+          </span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-5xl text-white mb-5">
+            What We Are Building
+          </h2>
+          <div class="glass-card rounded-3xl p-6 sm:p-8 border-cyan-400/35">
+            <p class="text-lg sm:text-2xl font-display font-semibold text-white leading-relaxed">
+              Create a <span class="text-cyan-300 underline decoration-cyan-400/50 underline-offset-4">read-only analyzer</span> that parses AWS IAM JSON policies and highlights potentially excessive actions, wildcard resources, and risky privilege combinations — <span class="text-emerald-300">without ever modifying live cloud infrastructure</span>.
+            </p>
+          </div>
+        </div>
+
+        <!-- 3 Simple Visual Pillars -->
+        <div class="grid md:grid-cols-3 gap-6">
+          <!-- Pillar 1 -->
+          <div class="glass-card rounded-3xl p-7 hover:border-emerald-400/50 transition group">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center mb-5 group-hover:scale-110 transition">
+              <i data-lucide="shield-check" class="w-7 h-7 text-emerald-400"></i>
+            </div>
+            <div class="text-xs font-mono font-bold text-emerald-400 uppercase tracking-wider mb-1">Pillar 01</div>
+            <h3 class="font-display font-bold text-2xl text-white mb-3">Read-Only Safety</h3>
+            <p class="text-slate-300 text-base leading-relaxed">
+              Think of it as a medical X-ray, not surgery. It inspects IAM policy JSON files or fetches them read-only — guaranteeing <strong class="text-white">zero accidental downtime</strong> or broken production permissions.
+            </p>
+          </div>
+
+          <!-- Pillar 2 -->
+          <div class="glass-card rounded-3xl p-7 hover:border-cyan-400/50 transition group">
+            <div class="w-14 h-14 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center mb-5 group-hover:scale-110 transition">
+              <i data-lucide="message-square-text" class="w-7 h-7 text-cyan-400"></i>
+            </div>
+            <div class="text-xs font-mono font-bold text-cyan-400 uppercase tracking-wider mb-1">Pillar 02</div>
+            <h3 class="font-display font-bold text-2xl text-white mb-3">Plain-English Clarity</h3>
+            <p class="text-slate-300 text-base leading-relaxed">
+              Raw IAM JSON can be hundreds of cryptic lines. Our analyzer explains <strong class="text-white">why a permission is risky</strong> in simple human language that developers, auditors, and students instantly understand.
+            </p>
+          </div>
+
+          <!-- Pillar 3 -->
+          <div class="glass-card rounded-3xl p-7 hover:border-indigo-400/50 transition group">
+            <div class="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-400/40 flex items-center justify-center mb-5 group-hover:scale-110 transition">
+              <i data-lucide="wrench" class="w-7 h-7 text-indigo-400"></i>
+            </div>
+            <div class="text-xs font-mono font-bold text-indigo-400 uppercase tracking-wider mb-1">Pillar 03</div>
+            <h3 class="font-display font-bold text-2xl text-white mb-3">Actionable Fixes</h3>
+            <p class="text-slate-300 text-base leading-relaxed">
+              We don’t just point out problems. Every detected wildcard or sensitive escalation rule comes with <strong class="text-white">concrete least-privilege guidance</strong> to immediately lock down access.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SLIDE 04: PROPOSED SYSTEM MODULES (6-STEP INTERACTIVE PIPELINE)
+    ================================================================ -->
+    <section id="slide-3" data-slide="3" class="presentation-section">
+      <div class="section-inner">
+        <div class="text-center max-w-3xl mx-auto mb-7">
+          <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/40 text-indigo-300 text-xs font-bold uppercase tracking-wider mb-3">
+            <i data-lucide="workflow" class="w-3.5 h-3.5"></i> Chapter 04 • Architecture & Proposed Modules
+          </span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-5xl text-white mb-2">
+            How It Works: 6-Step Pipeline
+          </h2>
+          <p class="text-slate-300 text-sm sm:text-base">
+            Click any module below to explore what it does inside our system.
+          </p>
+        </div>
+
+        <!-- 6 Interactive Module Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6" id="module-pipeline-grid">
+          <button onclick="selectModule(0)" data-module="0" class="module-card active glass-card rounded-2xl p-4 text-left transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono font-bold text-cyan-400">01</span>
+              <i data-lucide="upload-cloud" class="w-5 h-5 text-cyan-300"></i>
+            </div>
+            <h3 class="font-display font-bold text-sm text-white leading-snug">Policy Import / Retrieval</h3>
+          </button>
+
+          <button onclick="selectModule(1)" data-module="1" class="module-card glass-card rounded-2xl p-4 text-left transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono font-bold text-indigo-400">02</span>
+              <i data-lucide="braces" class="w-5 h-5 text-indigo-300"></i>
+            </div>
+            <h3 class="font-display font-bold text-sm text-white leading-snug">JSON Parsing</h3>
+          </button>
+
+          <button onclick="selectModule(2)" data-module="2" class="module-card glass-card rounded-2xl p-4 text-left transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono font-bold text-rose-400">03</span>
+              <i data-lucide="asterisk" class="w-5 h-5 text-rose-300"></i>
+            </div>
+            <h3 class="font-display font-bold text-sm text-white leading-snug">Wildcard Detection</h3>
+          </button>
+
+          <button onclick="selectModule(3)" data-module="3" class="module-card glass-card rounded-2xl p-4 text-left transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono font-bold text-amber-400">04</span>
+              <i data-lucide="cpu" class="w-5 h-5 text-amber-300"></i>
+            </div>
+            <h3 class="font-display font-bold text-sm text-white leading-snug">Rule Engine</h3>
+          </button>
+
+          <button onclick="selectModule(4)" data-module="4" class="module-card glass-card rounded-2xl p-4 text-left transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono font-bold text-emerald-400">05</span>
+              <i data-lucide="shield-plus" class="w-5 h-5 text-emerald-300"></i>
+            </div>
+            <h3 class="font-display font-bold text-sm text-white leading-snug">Least-Privilege Guidance</h3>
+          </button>
+
+          <button onclick="selectModule(5)" data-module="5" class="module-card glass-card rounded-2xl p-4 text-left transition cursor-pointer">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono font-bold text-sky-400">06</span>
+              <i data-lucide="file-down" class="w-5 h-5 text-sky-300"></i>
+            </div>
+            <h3 class="font-display font-bold text-sm text-white leading-snug">Exportable Report</h3>
+          </button>
+        </div>
+
+        <!-- Dynamic Module Spotlight Detail Stage -->
+        <div id="module-detail-stage" class="glass-card rounded-3xl p-6 sm:p-8 border-cyan-400/30">
+          <!-- Populated cleanly via JS on load & click -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SLIDE 05: INTERACTIVE LIVE DEMO — TRY THE IAM ANALYZER!
+    ================================================================ -->
+    <section id="slide-4" data-slide="4" class="presentation-section">
+      <div class="section-inner">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
+          <div>
+            <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-xs font-bold uppercase tracking-wider mb-2">
+              <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> Chapter 05 • Interactive Live Demo
+            </span>
+            <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-white">
+              Try the Cloud IAM Analyzer Live
+            </h2>
+          </div>
+
+          <!-- Quick-Load Sample Buttons -->
+          <div class="flex flex-wrap gap-2">
+            <button onclick="loadSamplePolicy('critical')" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200 text-xs font-bold transition flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+              Critical Risk (Admin *)
+            </button>
+            <button onclick="loadSamplePolicy('escalation')" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-200 text-xs font-bold transition flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              High Risk (Escalation)
+            </button>
+            <button onclick="loadSamplePolicy('safe')" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs font-bold transition flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              Safe (Least Privilege)
+            </button>
+          </div>
+        </div>
+
+        <!-- Two-Column Analyzer Workspace -->
+        <div class="grid lg:grid-cols-12 gap-5">
+          <!-- Left: Editable IAM JSON Policy Input -->
+          <div class="lg:col-span-5 glass-card rounded-3xl p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="file-json" class="w-4 h-4 text-cyan-400"></i>
+                <span class="font-display font-bold text-sm text-white">IAM Policy JSON Input</span>
+              </div>
+              <button onclick="formatPolicyJSON()" class="text-xs font-semibold text-cyan-300 hover:text-cyan-200 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 transition">
+                Format JSON
+              </button>
+            </div>
+
+            <textarea
+              id="policy-input"
+              spellcheck="false"
+              rows="14"
+              aria-label="IAM Policy JSON Editor"
+              class="w-full flex-1 bg-slate-950/90 border border-slate-700/80 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25 rounded-2xl p-4 font-mono text-xs sm:text-sm text-cyan-100 leading-relaxed outline-none resize-none"
+            ></textarea>
+
+            <!-- Inline JSON Validation Error Box -->
+            <div id="json-error-box" class="hidden mt-3 px-3.5 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs font-mono"></div>
+
+            <!-- Analyze Action Button -->
+            <div class="mt-4 flex items-center gap-3">
+              <button onclick="runLiveAnalysis()" class="flex-1 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-cyan-500/25 transition flex items-center justify-center gap-2">
+                <i data-lucide="scan-search" class="w-5 h-5"></i>
+                <span>Analyze Policy</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right: Real-Time Analysis Dashboard -->
+          <div class="lg:col-span-7 glass-card rounded-3xl p-5 flex flex-col">
+            <!-- Top Risk Gauge + Summary Metrics -->
+            <div class="grid sm:grid-cols-12 gap-4 items-center pb-4 mb-4 border-b border-slate-700/60">
+              <!-- Circular SVG Risk Gauge -->
+              <div class="sm:col-span-4 flex items-center justify-center gap-4 sm:gap-0 sm:flex-col">
+                <div class="relative w-28 h-28 flex items-center justify-center">
+                  <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="10" />
+                    <circle id="risk-gauge-arc" cx="60" cy="60" r="50" fill="none" stroke="#06b6d4" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" />
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span id="risk-score-number" class="font-display font-extrabold text-3xl text-white">0</span>
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Risk / 100</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Severity Badge + Counters -->
+              <div class="sm:col-span-8 flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span class="text-xs text-slate-400 uppercase font-bold tracking-wider block">Overall Assessment</span>
+                    <span id="severity-badge" class="inline-flex items-center gap-1.5 mt-1 px-3.5 py-1 rounded-full text-sm font-bold bg-slate-800 text-slate-200 border border-slate-600">
+                      Ready to Scan
+                    </span>
+                  </div>
+                  <!-- Export Buttons -->
+                  <div class="flex items-center gap-2">
+                    <button onclick="exportReport('txt')" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition flex items-center gap-1.5" title="Download Text Risk Report">
+                      <i data-lucide="download" class="w-3.5 h-3.5 text-cyan-300"></i> .TXT
+                    </button>
+                    <button onclick="exportReport('json')" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition flex items-center gap-1.5" title="Download JSON Risk Report">
+                      <i data-lucide="file-code" class="w-3.5 h-3.5 text-indigo-300"></i> .JSON
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Category Counters -->
+                <div class="grid grid-cols-3 gap-2.5 text-center">
+                  <div class="bg-slate-950/75 rounded-xl p-2.5 border border-slate-800">
+                    <div id="count-wildcard-actions" class="font-display font-extrabold text-xl text-rose-400">0</div>
+                    <div class="text-[11px] text-slate-300 font-medium">Wildcard Actions</div>
+                  </div>
+                  <div class="bg-slate-950/75 rounded-xl p-2.5 border border-slate-800">
+                    <div id="count-wildcard-resources" class="font-display font-extrabold text-xl text-amber-400">0</div>
+                    <div class="text-[11px] text-slate-300 font-medium">Wildcard Resources</div>
+                  </div>
+                  <div class="bg-slate-950/75 rounded-xl p-2.5 border border-slate-800">
+                    <div id="count-sensitive-combos" class="font-display font-extrabold text-xl text-indigo-400">0</div>
+                    <div class="text-[11px] text-slate-300 font-medium">Sensitive Rules</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Categorized Findings Scroll Area -->
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-display font-bold text-sm text-white">Detected Findings & Least-Privilege Fixes</span>
+              <span id="findings-count-pill" class="text-xs text-slate-400 font-mono">0 items</span>
+            </div>
+            <div id="findings-list" class="space-y-3 overflow-y-auto max-h-[300px] pr-1">
+              <!-- Populated dynamically by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SLIDE 06: TECH STACK & IMPLEMENTATION OVERVIEW
+    ================================================================ -->
+    <section id="slide-5" data-slide="5" class="presentation-section">
+      <div class="section-inner">
+        <div class="text-center max-w-3xl mx-auto mb-8">
+          <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/40 text-indigo-300 text-xs font-bold uppercase tracking-wider mb-3">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i> Chapter 06 • Technology & Workflow
+          </span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-5xl text-white mb-2">
+            Tech Stack & Implementation Flow
+          </h2>
+          <p class="text-slate-300 text-base">
+            Lightweight, industry-standard Python tools working together cleanly.
+          </p>
+        </div>
+
+        <!-- 4 Technology Cards -->
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+          <!-- Python -->
+          <div class="glass-card rounded-3xl p-6 hover:border-cyan-400/50 transition">
+            <div class="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center mb-4">
+              <i data-lucide="code-2" class="w-6 h-6 text-sky-400"></i>
+            </div>
+            <h3 class="font-display font-bold text-xl text-white mb-1">Python</h3>
+            <span class="inline-block text-[11px] font-mono text-sky-300 uppercase tracking-wider mb-3">Core Engine</span>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Powers the JSON parser, wildcard detector, risk-scoring logic, and sensitive privilege rule engine.
+            </p>
+          </div>
+
+          <!-- Boto3 -->
+          <div class="glass-card rounded-3xl p-6 hover:border-amber-400/50 transition">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center mb-4">
+              <i data-lucide="cloud-download" class="w-6 h-6 text-amber-400"></i>
+            </div>
+            <h3 class="font-display font-bold text-xl text-white mb-1">Boto3</h3>
+            <span class="inline-block text-[11px] font-mono text-amber-300 uppercase tracking-wider mb-3">AWS SDK (Read-Only)</span>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Official AWS library used optionally to retrieve authorized IAM policies safely in strict read-only mode.
+            </p>
+          </div>
+
+          <!-- IAM Policy JSON -->
+          <div class="glass-card rounded-3xl p-6 hover:border-indigo-400/50 transition">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-400/40 flex items-center justify-center mb-4">
+              <i data-lucide="braces" class="w-6 h-6 text-indigo-400"></i>
+            </div>
+            <h3 class="font-display font-bold text-xl text-white mb-1">IAM Policy JSON</h3>
+            <span class="inline-block text-[11px] font-mono text-indigo-300 uppercase tracking-wider mb-3">Standard Format</span>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              The standard AWS permission schema containing Statements, Effects, Actions, Resources, and Conditions.
+            </p>
+          </div>
+
+          <!-- Streamlit -->
+          <div class="glass-card rounded-3xl p-6 hover:border-rose-400/50 transition">
+            <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-400/40 flex items-center justify-center mb-4">
+              <i data-lucide="layout-dashboard" class="w-6 h-6 text-rose-400"></i>
+            </div>
+            <h3 class="font-display font-bold text-xl text-white mb-1">Streamlit</h3>
+            <span class="inline-block text-[11px] font-mono text-rose-300 uppercase tracking-wider mb-3">Interactive UI</span>
+            <p class="text-sm text-slate-300 leading-relaxed">
+              Turns the Python analyzer into a sleek web dashboard for uploading policies, inspecting findings, and exporting reports.
+            </p>
+          </div>
+        </div>
+
+        <!-- 3-Step Implementation Overview Flow -->
+        <div class="glass-card rounded-3xl p-6 sm:p-8 border-cyan-400/25">
+          <h3 class="font-display font-bold text-lg text-cyan-300 mb-5 flex items-center gap-2">
+            <i data-lucide="git-commit-horizontal" class="w-5 h-5"></i>
+            Implementation Overview — End-to-End Flow
+          </h3>
+          <div class="grid md:grid-cols-3 gap-6 items-center">
+            <!-- Step 1 -->
+            <div class="bg-slate-950/75 rounded-2xl p-5 border border-slate-800 relative">
+              <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 font-mono font-bold text-sm mb-3">1</span>
+              <h4 class="font-display font-bold text-lg text-white mb-1.5">Load Policy</h4>
+              <p class="text-sm text-slate-300">
+                User uploads a sample JSON policy file or connects authorized read-only AWS credentials via Boto3.
+              </p>
+            </div>
+
+            <!-- Step 2 -->
+            <div class="bg-slate-950/75 rounded-2xl p-5 border border-slate-800 relative">
+              <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 font-mono font-bold text-sm mb-3">2</span>
+              <h4 class="font-display font-bold text-lg text-white mb-1.5">Automated Scan</h4>
+              <p class="text-sm text-slate-300">
+                Python engine parses each statement, flags wildcard actions/resources, and evaluates privilege-escalation rules.
+              </p>
+            </div>
+
+            <!-- Step 3 -->
+            <div class="bg-slate-950/75 rounded-2xl p-5 border border-slate-800 relative">
+              <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-mono font-bold text-sm mb-3">3</span>
+              <h4 class="font-display font-bold text-lg text-white mb-1.5">Clear Report & Fixes</h4>
+              <p class="text-sm text-slate-300">
+                Streamlit displays risk severity, plain-English explanations, least-privilege fixes, and an exportable report.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SLIDE 07: EXPECTED OUTCOME & PRESENTATION SUMMARY
+    ================================================================ -->
+    <section id="slide-6" data-slide="6" class="presentation-section">
+      <div class="section-inner">
+        <div class="text-center max-w-3xl mx-auto mb-8">
+          <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-bold uppercase tracking-wider mb-3">
+            <i data-lucide="award" class="w-3.5 h-3.5"></i> Chapter 07 • Expected Outcome & Summary
+          </span>
+          <h2 class="font-display font-extrabold text-3xl sm:text-5xl text-white mb-3">
+            Deliverable: Policy Risk Report
+          </h2>
+          <p class="text-slate-300 text-base sm:text-lg">
+            A clear, audit-ready risk report highlighting wildcard actions/resources and sensitive privilege combinations.
+          </p>
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-6 items-stretch mb-8">
+          <!-- Visual Mockup of Expected Policy Risk Report -->
+          <div class="lg:col-span-7 glass-card rounded-3xl p-6 sm:p-7 border-cyan-400/35 flex flex-col justify-between">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-700/70">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center">
+                    <i data-lucide="file-check-2" class="w-5 h-5 text-cyan-300"></i>
+                  </div>
+                  <div>
+                    <h3 class="font-display font-bold text-lg text-white">IAM Policy Risk Report</h3>
+                    <p class="text-xs font-mono text-slate-400">Policy: DevOps-Deployment-Role.json • Mode: Read-Only</p>
+                  </div>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold text-xs">
+                  Risk Score: 85 / 100 (High)
+                </span>
+              </div>
+
+              <!-- Report Findings Preview Rows -->
+              <div class="space-y-3 mb-5">
+                <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30">
+                  <i data-lucide="alert-octagon" class="w-5 h-5 text-rose-400 shrink-0 mt-0.5"></i>
+                  <div>
+                    <div class="text-sm font-bold text-white">Wildcard Action Detected: <code class="font-mono text-rose-300">s3:*</code></div>
+                    <p class="text-xs sm:text-sm text-slate-300">Allows deleting buckets and modifying permissions. Fix: Restrict to <code class="font-mono text-emerald-300">s3:GetObject</code> & <code class="font-mono text-emerald-300">s3:PutObject</code>.</p>
+                  </div>
+                </div>
+
+                <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30">
+                  <i data-lucide="shield-alert" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
+                  <div>
+                    <div class="text-sm font-bold text-white">Sensitive Privilege Combo: <code class="font-mono text-amber-300">iam:PassRole + ec2:RunInstances</code></div>
+                    <p class="text-xs sm:text-sm text-slate-300">Could allow launching an instance with an Admin role. Fix: Scope PassRole to specific non-admin role ARNs.</p>
+                  </div>
+                </div>
+
+                <div class="flex items-start gap-3 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
+                  <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400 shrink-0 mt-0.5"></i>
+                  <div>
+                    <div class="text-sm font-bold text-white">Audit Export Ready</div>
+                    <p class="text-xs sm:text-sm text-slate-300">Downloadable in JSON / Text format for security teams and compliance reviews.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs text-slate-400 pt-3 border-t border-slate-800">
+              <span>Generated by Cloud IAM Permission Analyzer</span>
+              <button onclick="goToSlide(4)" class="text-cyan-300 hover:text-cyan-200 font-semibold flex items-center gap-1">
+                Test Your Own Policy <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- 3 Key Takeaways for Closing Slide -->
+          <div class="lg:col-span-5 flex flex-col justify-between gap-4">
+            <div class="glass-card rounded-3xl p-5 border-cyan-400/25">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-300 font-display font-extrabold flex items-center justify-center">1</span>
+                <h4 class="font-display font-bold text-lg text-white">Shrinks the Blast Radius</h4>
+              </div>
+              <p class="text-sm text-slate-300 leading-relaxed">
+                Catching wildcards early prevents a single leaked credential from turning into a full cloud takeover.
+              </p>
+            </div>
+
+            <div class="glass-card rounded-3xl p-5 border-emerald-400/25">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-300 font-display font-extrabold flex items-center justify-center">2</span>
+                <h4 class="font-display font-bold text-lg text-white">100% Safe & Read-Only</h4>
+              </div>
+              <p class="text-sm text-slate-300 leading-relaxed">
+                Zero risk to live AWS accounts — purely diagnostic analysis with crystal-clear least-privilege advice.
+              </p>
+            </div>
+
+            <div class="glass-card rounded-3xl p-5 border-indigo-400/25">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-300 font-display font-extrabold flex items-center justify-center">3</span>
+                <h4 class="font-display font-bold text-lg text-white">Practical & Extensible</h4>
+              </div>
+              <p class="text-sm text-slate-300 leading-relaxed">
+                Built with Python, Boto3, and Streamlit so new security rules and cloud services can be added effortlessly.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Closing Q&A Banner -->
+        <div class="text-center">
+          <div class="inline-flex items-center gap-3 glass-card px-6 py-3 rounded-full border-cyan-400/35">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="font-display font-bold text-sm sm:text-base text-white">Thank You! Ready for Questions & Live Policy Testing</span>
+            <button onclick="goToSlide(0)" class="ml-2 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-cyan-200 transition">
+              Restart
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FLOATING PRESENTATION MODE CONTROL BAR ==================== -->
+  <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-2xl">
+    <div class="glass-card rounded-2xl px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 border-white/20 shadow-2xl">
+      <!-- Previous Button -->
+      <button id="prev-slide-btn" onclick="prevSlide()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-35 disabled:pointer-events-none text-white text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+        <span class="hidden sm:inline">Prev</span>
+      </button>
+
+      <!-- Current Chapter Indicator -->
+      <div class="flex items-center gap-2.5 text-center">
+        <span id="slide-counter" class="font-mono font-bold text-xs sm:text-sm px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200">
+          01 / 07
+        </span>
+        <span id="slide-chapter-name" class="font-display font-semibold text-xs sm:text-sm text-white truncate max-w-[140px] sm:max-w-[220px]">
+          Cloud IAM Analyzer
+        </span>
+      </div>
+
+      <!-- Mode Toggle + Next Button -->
+      <div class="flex items-center gap-2">
+        <button id="mode-toggle-btn" onclick="togglePresentationMode()" class="px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-semibold transition flex items-center gap-1.5" title="Switch between Smooth Scroll and Focused Slide Deck Mode">
+          <i id="mode-toggle-icon" data-lucide="presentation" class="w-4 h-4"></i>
+          <span id="mode-toggle-label" class="hidden md:inline">Slide Mode</span>
+        </button>
+
+        <button id="next-slide-btn" onclick="nextSlide()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 disabled:opacity-35 disabled:pointer-events-none text-white text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+          <span class="hidden sm:inline">Next</span>
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION & 3D SCENE JAVASCRIPT ==================== -->
+  <script>
+    /* =========================================================================
+       1. PRESENTATION STATE & CONFIGURATION
+    ========================================================================= */
+    const CHAPTERS = [
+      { id: 'slide-0', name: 'Cloud IAM Analyzer', cam: { x: 2.2, y: 0.4, z: 9.2 }, mood: 'default' },
+      { id: 'slide-1', name: 'The Problem Statement', cam: { x: 0.0, y: 1.2, z: 10.5 }, mood: 'warning' },
+      { id: 'slide-2', name: 'Project Objective', cam: { x: -2.0, y: -0.4, z: 9.6 }, mood: 'default' },
+      { id: 'slide-3', name: '6 Proposed Modules', cam: { x: 1.4, y: 1.4, z: 10.0 }, mood: 'default' },
+      { id: 'slide-4', name: 'Interactive Live Demo', cam: { x: -1.6, y: 0.2, z: 11.2 }, mood: null }, // Driven by live scan
+      { id: 'slide-5', name: 'Tech Stack & Flow', cam: { x: 1.8, y: -0.9, z: 9.8 }, mood: 'default' },
+      { id: 'slide-6', name: 'Expected Outcome', cam: { x: 0.0, y: 0.3, z: 8.8 }, mood: 'safe' },
+    ];
+
+    let currentSlideIndex = 0;
+    let isFocusMode = false;
+    let isBreachSimulated = false;
+    let lastAnalysisResult = null;
+
+    /* =========================================================================
+       2. TOAST NOTIFICATION SYSTEM (NO alert() USED)
+    ========================================================================= */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        info: 'bg-slate-900/95 border-cyan-400/50 text-cyan-100',
+        success: 'bg-emerald-950/95 border-emerald-400/50 text-emerald-100',
+        danger: 'bg-rose-950/95 border-rose-400/50 text-rose-100',
+        warning: 'bg-amber-950/95 border-amber-400/50 text-amber-100',
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border backdrop-blur-md shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all duration-300 translate-x-6 opacity-0 ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-x-6', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-x-6', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    /* =========================================================================
+       3. THREE.JS INTERACTIVE 3D CLOUD SECURITY CORE
+    ========================================================================= */
+    let scene, camera, renderer, webglReady = false;
+    let coreGroup, outerWireMesh, innerCoreMesh, ring1, ring2, ring3, orbitNodesGroup, linesMesh, starPoints;
+    let coreLight, rimLight;
+
+    // Color palettes for dynamic mood transitions
+    const MOOD_PALETTES = {
+      default: { primary: new THREE.Color(0x06b6d4), secondary: new THREE.Color(0x6366f1), speed: 1.0, pillText: 'Guard Mode', dotClass: 'bg-cyan-400', pillClass: 'bg-cyan-500/10 border-cyan-400/30 text-cyan-300' },
+      critical: { primary: new THREE.Color(0xf43f5e), secondary: new THREE.Color(0xf97316), speed: 2.35, pillText: 'Critical Alert', dotClass: 'bg-rose-500', pillClass: 'bg-rose-500/15 border-rose-400/40 text-rose-300' },
+      warning: { primary: new THREE.Color(0xf59e0b), secondary: new THREE.Color(0xf43f5e), speed: 1.65, pillText: 'Elevated Risk', dotClass: 'bg-amber-400', pillClass: 'bg-amber-500/15 border-amber-400/40 text-amber-300' },
+      safe: { primary: new THREE.Color(0x10b981), secondary: new THREE.Color(0x06b6d4), speed: 0.72, pillText: 'Least Privilege Safe', dotClass: 'bg-emerald-400', pillClass: 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300' },
+    };
+
+    let targetPrimaryColor = MOOD_PALETTES.default.primary.clone();
+    let targetSecondaryColor = MOOD_PALETTES.default.secondary.clone();
+    let currentPrimaryColor = MOOD_PALETTES.default.primary.clone();
+    let currentSecondaryColor = MOOD_PALETTES.default.secondary.clone();
+    let targetSpeed = 1.0;
+    let currentSpeed = 1.0;
+
+    // Camera & mouse interactive state
+    let targetCamPos = { x: 2.2, y: 0.4, z: 9.2 };
+    let mouseNorm = { x: 0, y: 0 };
+    let isDraggingCanvas = false;
+    let prevPointer = { x: 0, y: 0 };
+    let userOrbitOffset = { x: 0, y: 0 };
+
+    function setCoreMood(moodKey, customLabel) {
+      const palette = MOOD_PALETTES[moodKey] || MOOD_PALETTES.default;
+      targetPrimaryColor.copy(palette.primary);
+      targetSecondaryColor.copy(palette.secondary);
+      targetSpeed = palette.speed;
+
+      // Update top navbar status pill
+      const pill = document.getElementById('core-status-pill');
+      const dot = document.getElementById('core-status-dot');
+      const text = document.getElementById('core-status-text');
+      if (pill && dot && text) {
+        pill.className = `hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors ${palette.pillClass}`;
+        dot.className = `w-2 h-2 rounded-full animate-pulse ${palette.dotClass}`;
+        text.textContent = `3D Core: ${customLabel || palette.pillText}`;
+      }
+    }
+
+    function initThreeScene() {
+      const canvas = document.getElementById('webgl-canvas');
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 120);
+        camera.position.set(targetCamPos.x, targetCamPos.y, targetCamPos.z);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.45);
+        scene.add(ambientLight);
+
+        coreLight = new THREE.PointLight(0x06b6d4, 2.4, 28);
+        coreLight.position.set(0, 0, 2);
+        scene.add(coreLight);
+
+        rimLight = new THREE.PointLight(0x6366f1, 1.8, 35);
+        rimLight.position.set(-7, 5, 4);
+        scene.add(rimLight);
+
+        // Root 3D Cloud Security Core Group
+        coreGroup = new THREE.Group();
+        scene.add(coreGroup);
+
+        // 1. Inner Glowing Security Crystal Core
+        const innerGeo = new THREE.OctahedronGeometry(1.15, 1);
+        const innerMat = new THREE.MeshPhongMaterial({
+          color: 0x06b6d4,
+          emissive: 0x06b6d4,
+          emissiveIntensity: 0.55,
+          shininess: 90,
+          transparent: true,
+          opacity: 0.86,
+          flatShading: true,
+        });
+        innerCoreMesh = new THREE.Mesh(innerGeo, innerMat);
+        coreGroup.add(innerCoreMesh);
+
+        // 2. Outer Wireframe Shield Shell (Icosahedron)
+        const outerGeo = new THREE.IcosahedronGeometry(1.85, 1);
+        const outerMat = new THREE.MeshBasicMaterial({
+          color: 0x6366f1,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.45,
+        });
+        outerWireMesh = new THREE.Mesh(outerGeo, outerMat);
+        coreGroup.add(outerWireMesh);
+
+        // 3. Encrypted Torus Ring Shields
+        const ringGeo1 = new THREE.TorusGeometry(2.7, 0.025, 16, 100);
+        const ringMat1 = new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.55 });
+        ring1 = new THREE.Mesh(ringGeo1, ringMat1);
+        ring1.rotation.x = Math.PI * 0.35;
+        coreGroup.add(ring1);
+
+        const ringGeo2 = new THREE.TorusGeometry(3.45, 0.02, 16, 110);
+        const ringMat2 = new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.4 });
+        ring2 = new THREE.Mesh(ringGeo2, ringMat2);
+        ring2.rotation.y = Math.PI * 0.42;
+        ring2.rotation.x = -Math.PI * 0.22;
+        coreGroup.add(ring2);
+
+        const ringGeo3 = new THREE.TorusGeometry(4.2, 0.015, 12, 120);
+        const ringMat3 = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.25 });
+        ring3 = new THREE.Mesh(ringGeo3, ringMat3);
+        ring3.rotation.x = Math.PI * 0.5;
+        coreGroup.add(ring3);
+
+        // 4. Orbiting Identity & Policy Nodes + Connecting Particle Lines
+        orbitNodesGroup = new THREE.Group();
+        coreGroup.add(orbitNodesGroup);
+
+        const nodeCount = 16;
+        const nodePositions = [];
+        const nodeGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+
+        for (let i = 0; i < nodeCount; i++) {
+          const phi = Math.acos(-1 + (2 * i) / nodeCount);
+          const theta = Math.sqrt(nodeCount * Math.PI) * phi;
+          const radius = 3.0 + (i % 3) * 0.55;
+
+          const x = radius * Math.cos(theta) * Math.sin(phi);
+          const y = radius * Math.sin(theta) * Math.sin(phi);
+          const z = radius * Math.cos(phi);
+
+          const nodeMat = new THREE.MeshPhongMaterial({
+            color: i % 2 === 0 ? 0x22d3ee : 0x818cf8,
+            emissive: i % 2 === 0 ? 0x06b6d4 : 0x6366f1,
+            emissiveIntensity: 0.7,
+          });
+          const node = new THREE.Mesh(nodeGeo, nodeMat);
+          node.position.set(x, y, z);
+          node.userData = { baseAngle: i * 0.7, radius };
+          orbitNodesGroup.add(node);
+          nodePositions.push(new THREE.Vector3(x, y, z));
+        }
+
+        // Dynamic connection lines linking orbiting IAM nodes to the core & neighbors
+        const lineVertices = [];
+        for (let i = 0; i < nodePositions.length; i++) {
+          const p = nodePositions[i];
+          // Connect to center core
+          lineVertices.push(0, 0, 0, p.x, p.y, p.z);
+          // Connect to next neighbor
+          const nextP = nodePositions[(i + 1) % nodePositions.length];
+          lineVertices.push(p.x, p.y, p.z, nextP.x, nextP.y, nextP.z);
+        }
+        const lineGeo = new THREE.BufferGeometry();
+        lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(lineVertices, 3));
+        const lineMat = new THREE.LineBasicMaterial({
+          color: 0x06b6d4,
+          transparent: true,
+          opacity: 0.22,
+        });
+        linesMesh = new THREE.LineSegments(lineGeo, lineMat);
+        orbitNodesGroup.add(linesMesh);
+
+        // 5. Ambient Cloud Data Starfield Particles
+        const starCount = 320;
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+          starPositions[i * 3] = (Math.random() - 0.5) * 34;
+          starPositions[i * 3 + 1] = (Math.random() - 0.5) * 22;
+          starPositions[i * 3 + 2] = (Math.random() - 0.5) * 26 - 4;
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starMat = new THREE.PointsMaterial({
+          color: 0x94a3b8,
+          size: 0.065,
+          transparent: true,
+          opacity: 0.55,
+        });
+        starPoints = new THREE.Points(starGeo, starMat);
+        scene.add(starPoints);
+
+        webglReady = true;
+      } catch (err) {
+        console.warn('WebGL fallback active:', err);
+        webglReady = false;
+      }
+    }
+
+    // Resize listener keeps canvas crisp across laptops & projectors
+    window.addEventListener('resize', () => {
+      if (!webglReady || !renderer || !camera) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Mouse & Touch interactive camera controls on canvas
+    window.addEventListener('mousemove', (e) => {
+      mouseNorm.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseNorm.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      if (isDraggingCanvas) {
+        const dx = e.clientX - prevPointer.x;
+        const dy = e.clientY - prevPointer.y;
+        userOrbitOffset.y += dx * 0.005;
+        userOrbitOffset.x += dy * 0.005;
+        userOrbitOffset.x = Math.max(-1.1, Math.min(1.1, userOrbitOffset.x));
+        prevPointer = { x: e.clientX, y: e.clientY };
+      }
+    });
+
+    const webglCanvas = document.getElementById('webgl-canvas');
+    webglCanvas.addEventListener('mousedown', (e) => {
+      isDraggingCanvas = true;
+      prevPointer = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('mouseup', () => {
+      isDraggingCanvas = false;
+    });
+
+    // Touch drag support on canvas
+    webglCanvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        isDraggingCanvas = true;
+        prevPointer = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+    webglCanvas.addEventListener('touchmove', (e) => {
+      if (isDraggingCanvas && e.touches.length === 1) {
+        const dx = e.touches[0].clientX - prevPointer.x;
+        const dy = e.touches[0].clientY - prevPointer.y;
+        userOrbitOffset.y += dx * 0.006;
+        userOrbitOffset.x += dy * 0.006;
+        prevPointer = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+    window.addEventListener('touchend', () => {
+      isDraggingCanvas = false;
+    });
+
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (!webglReady) return;
+
+      const elapsed = clock.getElapsedTime();
+
+      // Smooth color & speed interpolation
+      currentPrimaryColor.lerp(targetPrimaryColor, 0.04);
+      currentSecondaryColor.lerp(targetSecondaryColor, 0.04);
+      currentSpeed += (targetSpeed - currentSpeed) * 0.04;
+
+      // Apply live colors to core components
+      innerCoreMesh.material.color.copy(currentPrimaryColor);
+      innerCoreMesh.material.emissive.copy(currentPrimaryColor);
+      outerWireMesh.material.color.copy(currentSecondaryColor);
+      ring1.material.color.copy(currentPrimaryColor);
+      ring2.material.color.copy(currentSecondaryColor);
+      ring3.material.color.copy(currentPrimaryColor);
+      linesMesh.material.color.copy(currentPrimaryColor);
+      coreLight.color.copy(currentPrimaryColor);
+      rimLight.color.copy(currentSecondaryColor);
+
+      // Gentle breathing scale (faster when alert)
+      const pulse = 1 + Math.sin(elapsed * 2.2 * currentSpeed) * 0.045;
+      innerCoreMesh.scale.set(pulse, pulse, pulse);
+
+      // Rotations
+      innerCoreMesh.rotation.y += 0.006 * currentSpeed;
+      innerCoreMesh.rotation.x += 0.003 * currentSpeed;
+      outerWireMesh.rotation.y -= 0.004 * currentSpeed;
+      outerWireMesh.rotation.z += 0.002 * currentSpeed;
+
+      ring1.rotation.z += 0.005 * currentSpeed;
+      ring1.rotation.y += 0.002 * currentSpeed;
+      ring2.rotation.z -= 0.004 * currentSpeed;
+      ring2.rotation.x += 0.0025 * currentSpeed;
+      ring3.rotation.z += 0.0025 * currentSpeed;
+
+      orbitNodesGroup.rotation.y += 0.003 * currentSpeed;
+      orbitNodesGroup.rotation.x = Math.sin(elapsed * 0.35) * 0.15;
+
+      // Smoothly incorporate manual user drag rotation + parallax
+      coreGroup.rotation.y += (userOrbitOffset.y + mouseNorm.x * 0.25 - coreGroup.rotation.y) * 0.06;
+      coreGroup.rotation.x += (userOrbitOffset.x - mouseNorm.y * 0.18 - coreGroup.rotation.x) * 0.06;
+
+      starPoints.rotation.y = elapsed * 0.015;
+
+      // Smooth camera chapter interpolation
+      camera.position.x += (targetCamPos.x + mouseNorm.x * 0.45 - camera.position.x) * 0.04;
+      camera.position.y += (targetCamPos.y + mouseNorm.y * 0.35 - camera.position.y) * 0.04;
+      camera.position.z += (targetCamPos.z - camera.position.z) * 0.04;
+      camera.lookAt(0, 0, 0);
+
+      renderer.render(scene, camera);
+    }
+
+    /* =========================================================================
+       4. PRESENTATION NAVIGATION & FOCUS / SCROLL MODE
+    ========================================================================= */
+    function updateActiveSlideUI(index) {
+      currentSlideIndex = Math.max(0, Math.min(CHAPTERS.length - 1, index));
+      const chapter = CHAPTERS[currentSlideIndex];
+
+      // Update floating bottom presenter bar
+      document.getElementById('slide-counter').textContent = `0${currentSlideIndex + 1} / 0${CHAPTERS.length}`;
+      document.getElementById('slide-chapter-name').textContent = chapter.name;
+      document.getElementById('prev-slide-btn').disabled = currentSlideIndex === 0;
+      document.getElementById('next-slide-btn').disabled = currentSlideIndex === CHAPTERS.length - 1;
+
+      // Update top navbar active state
+      document.querySelectorAll('.nav-link').forEach((btn) => {
+        const navIdx = Number(btn.getAttribute('data-nav'));
+        btn.classList.toggle('active', navIdx === currentSlideIndex);
+      });
+
+      // Update focused slide visibility
+      document.querySelectorAll('.presentation-section').forEach((sec) => {
+        const secIdx = Number(sec.getAttribute('data-slide'));
+        sec.classList.toggle('active-slide', secIdx === currentSlideIndex);
+      });
+
+      // Update 3D Camera Angle smoothly
+      targetCamPos = { ...chapter.cam };
+
+      // Update 3D Mood (unless Slide 2 breach is active or Slide 5 demo is controlling mood)
+      if (currentSlideIndex === 1 && isBreachSimulated) {
+        setCoreMood('critical', 'Breach Blast Radius!');
+      } else if (currentSlideIndex === 4 && lastAnalysisResult) {
+        applyMoodFromScore(lastAnalysisResult.score);
+      } else if (chapter.mood) {
+        setCoreMood(chapter.mood);
+      }
+    }
+
+    function goToSlide(index) {
+      updateActiveSlideUI(index);
+      const targetEl = document.getElementById(CHAPTERS[currentSlideIndex].id);
+      if (!isFocusMode && targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (targetEl) {
+        targetEl.scrollTop = 0;
+      }
+    }
+
+    function nextSlide() {
+      if (currentSlideIndex < CHAPTERS.length - 1) goToSlide(currentSlideIndex + 1);
+    }
+
+    function prevSlide() {
+      if (currentSlideIndex > 0) goToSlide(currentSlideIndex - 1);
+    }
+
+    function togglePresentationMode() {
+      isFocusMode = !isFocusMode;
+      document.body.classList.toggle('focus-mode', isFocusMode);
+
+      const label = document.getElementById('mode-toggle-label');
+      const icon = document.getElementById('mode-toggle-icon');
+      if (isFocusMode) {
+        label.textContent = 'Scroll Mode';
+        icon.setAttribute('data-lucide', 'scroll-text');
+        showToast('Focused Slide Mode enabled — use ← / → arrows!', 'info');
+      } else {
+        label.textContent = 'Slide Mode';
+        icon.setAttribute('data-lucide', 'presentation');
+        showToast('Smooth Scroll Mode enabled', 'info');
+        const targetEl = document.getElementById(CHAPTERS[currentSlideIndex].id);
+        if (targetEl) targetEl.scrollIntoView({ behavior: 'auto' });
+      }
+      lucide.createIcons();
+    }
+
+    // Keyboard arrow navigation (safely ignored while editing JSON)
+    document.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        e.preventDefault();
+        nextSlide();
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        prevSlide();
+      }
+    });
+
+    // Touch swipe support in Slide Focus Mode
+    let touchStartX = 0;
+    document.addEventListener('touchstart', (e) => {
+      if (e.target.tagName === 'TEXTAREA') return;
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (!isFocusMode || e.target.tagName === 'TEXTAREA') return;
+      const diff = e.changedTouches[0].screenX - touchStartX;
+      if (Math.abs(diff) > 65) {
+        if (diff < 0) nextSlide();
+        else prevSlide();
+      }
+    }, { passive: true });
+
+    // IntersectionObserver updates active slide & 3D scene while scrolling naturally
+    function setupScrollObserver() {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (isFocusMode) return;
+          entries.forEach((entry) => {
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.45) {
+              const idx = Number(entry.target.getAttribute('data-slide'));
+              if (idx !== currentSlideIndex) {
+                updateActiveSlideUI(idx);
+              }
+            }
+          });
+        },
+        { threshold: [0.45] }
+      );
+      document.querySelectorAll('.presentation-section').forEach((sec) => observer.observe(sec));
+    }
+
+    /* =========================================================================
+       5. SLIDE 02 — SIMULATE COMPROMISED KEY TOGGLE
+    ========================================================================= */
+    function toggleBreachSimulation() {
+      isBreachSimulated = !isBreachSimulated;
+      const btnText = document.getElementById('simulate-breach-text');
+      const dangerCard = document.getElementById('danger-card');
+      const dangerBar = document.getElementById('danger-radius-bar');
+      const dangerBadges = document.querySelectorAll('#danger-services .svc-badge');
+      const safeBar = document.getElementById('safe-radius-bar');
+
+      if (isBreachSimulated) {
+        btnText.textContent = 'Reset Simulation';
+        dangerCard.classList.add('danger-pulse', 'border-rose-500');
+        dangerBar.style.width = '100%';
+        safeBar.style.width = '12%';
+        dangerBadges.forEach((b) => {
+          b.className = 'svc-badge px-2 py-1.5 rounded-lg bg-rose-500/30 border border-rose-400 text-rose-100 font-bold transition';
+          b.textContent = b.textContent.replace(' ✓', '') + ' ✕';
+        });
+        setCoreMood('critical', 'Breach Blast Radius!');
+        showToast('Breach Simulated: Master Key compromised 100% of cloud services!', 'danger');
+      } else {
+        btnText.textContent = 'Simulate Compromised Key';
+        dangerCard.classList.remove('danger-pulse', 'border-rose-500');
+        dangerBar.style.width = '35%';
+        safeBar.style.width = '8%';
+        const defaults = ['S3 Data', 'EC2 VMs', 'IAM Users', 'Databases'];
+        dangerBadges.forEach((b, i) => {
+          b.className = 'svc-badge px-2 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 transition';
+          b.textContent = defaults[i];
+        });
+        setCoreMood('warning', 'Elevated Risk');
+      }
+    }
+
+    /* =========================================================================
+       6. SLIDE 04 — INTERACTIVE 6-MODULE PIPELINE DATA
+    ========================================================================= */
+    const MODULE_DETAILS = [
+      {
+        step: 'Module 01',
+        title: 'Policy Import / Retrieval',
+        accent: 'cyan',
+        icon: 'upload-cloud',
+        simpleDesc: 'Allows users to upload local IAM policy JSON files for quick testing OR securely fetch live authorized AWS policies using Boto3 in read-only mode.',
+        whyItMatters: 'Supports both offline classroom demos (JSON files) and real-world AWS security audits without needing admin write permissions.',
+        previewTitle: 'Input Source Options',
+        previewCode: `# Option A: Local Sample Policy\npolicy = json.load(open("dev_policy.json"))\n\n# Option B: Safe Read-Only Boto3 Fetch\niam = boto3.client("iam")\ndoc = iam.get_policy_version(PolicyArn=arn, VersionId="v1")`,
+      },
+      {
+        step: 'Module 02',
+        title: 'JSON Parsing',
+        accent: 'indigo',
+        icon: 'braces',
+        simpleDesc: 'Validates and unpacks nested AWS IAM policy structures into clean Python objects — extracting Statement, Effect, Action, Resource, and Condition blocks.',
+        whyItMatters: 'AWS IAM JSON allows single strings OR arrays for Actions and Resources. Normalizing them ensures no hidden permission slips through.',
+        previewTitle: 'Normalized Statement Structure',
+        previewCode: `Statement #1:\n  Effect    -> "Allow"\n  Actions   -> ["s3:*", "iam:PassRole"]\n  Resources -> ["*"]\n  Condition -> None (Unrestricted)`,
+      },
+      {
+        step: 'Module 03',
+        title: 'Wildcard Detection',
+        accent: 'rose',
+        icon: 'asterisk',
+        simpleDesc: 'Scans every Allow statement for overly broad wildcard characters like "*", service-level wildcards ("s3:*", "ec2:*"), and unrestricted resources ("Resource": "*").',
+        whyItMatters: 'Wildcards are the #1 cause of accidental admin access in cloud environments. Catching them immediately cuts down excessive permissions.',
+        previewTitle: 'Wildcard Scanner Output',
+        previewCode: `[CRITICAL] Action "*" grants ALL 14,000+ AWS APIs\n[HIGH]     Action "s3:*" includes DeleteBucket & PutBucketPolicy\n[HIGH]     Resource "*" applies across every account asset`,
+      },
+      {
+        step: 'Module 04',
+        title: 'Rule Engine',
+        accent: 'amber',
+        icon: 'cpu',
+        simpleDesc: 'Looks beyond single wildcards to spot dangerous sensitive privilege combinations that let attackers escalate from a basic user to full Administrator.',
+        whyItMatters: 'Even without "*", combining permissions like iam:PassRole + ec2:RunInstances or iam:CreateAccessKey enables silent privilege escalation.',
+        previewTitle: 'Matched Security Rules',
+        previewCode: `Rule #PE-01: iam:PassRole + ec2:RunInstances\n  -> Risk: Launch EC2 with Admin Role attached!\n\nRule #PE-02: iam:CreateAccessKey / iam:AttachUserPolicy\n  -> Risk: Backdoor credential creation & self-elevation`,
+      },
+      {
+        step: 'Module 05',
+        title: 'Least-Privilege Guidance',
+        accent: 'emerald',
+        icon: 'shield-plus',
+        simpleDesc: 'Translates every technical finding into friendly, step-by-step advice showing exactly how to narrow actions, specify ARNs, and add Condition blocks.',
+        whyItMatters: 'Developers often copy overly broad policies because IAM is hard. Clear fix guidance makes doing the right thing fast and easy.',
+        previewTitle: 'Recommended Fix Preview',
+        previewCode: `Before: "Action": "s3:*", "Resource": "*"\nAfter:  "Action": ["s3:GetObject", "s3:ListBucket"],\n        "Resource": "arn:aws:s3:::app-assets-prod/*"`,
+      },
+      {
+        step: 'Module 06',
+        title: 'Exportable Report',
+        accent: 'sky',
+        icon: 'file-down',
+        simpleDesc: 'Compiles the overall risk score, wildcard detections, sensitive privilege combos, and least-privilege recommendations into a downloadable report.',
+        whyItMatters: 'Security teams and professors can archive, share, or attach the audit report directly to pull requests and compliance reviews.',
+        previewTitle: 'Report Deliverables',
+        previewCode: `cloud_iam_risk_report.json / .txt\n├── Executive Risk Score (0–100)\n├── Wildcard Actions & Resources List\n├── Sensitive Privilege Escalation Alerts\n└── Actionable Least-Privilege Checklist`,
+      },
+    ];
+
+    function selectModule(index) {
+      const m = MODULE_DETAILS[index];
+      document.querySelectorAll('.module-card').forEach((card) => {
+        card.classList.toggle('active', Number(card.getAttribute('data-module')) === index);
+      });
+
+      const stage = document.getElementById('module-detail-stage');
+      stage.innerHTML = `
+        <div class="grid lg:grid-cols-12 gap-6 items-center">
+          <div class="lg:col-span-6">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 text-xs font-mono font-bold mb-3">
+              <i data-lucide="${m.icon}" class="w-3.5 h-3.5"></i>
+              <span>${m.step} of 06</span>
+            </div>
+            <h3 class="font-display font-extrabold text-2xl sm:text-3xl text-white mb-3">${m.title}</h3>
+            <p class="text-slate-200 text-base leading-relaxed mb-4">${m.simpleDesc}</p>
+            <div class="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-400/30">
+              <span class="text-xs font-bold uppercase tracking-wider text-indigo-300 block mb-1">Why This Matters</span>
+              <p class="text-sm text-slate-200 leading-relaxed">${m.whyItMatters}</p>
+            </div>
+          </div>
+
+          <div class="lg:col-span-6">
+            <div class="bg-slate-950/90 border border-slate-700/80 rounded-2xl overflow-hidden shadow-xl">
+              <div class="px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                <span class="text-xs font-mono font-semibold text-cyan-300">${m.previewTitle}</span>
+                <div class="flex gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500/70"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-500/70"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/70"></span>
+                </div>
+              </div>
+              <pre class="p-4 font-mono text-xs sm:text-sm text-slate-200 overflow-x-auto leading-relaxed">${escapeHtml(m.previewCode)}</pre>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    /* =========================================================================
+       7. SLIDE 05 — LIVE CLIENT-SIDE IAM POLICY ANALYZER ENGINE
+    ========================================================================= */
+    const SAMPLE_POLICIES = {
+      critical: {
+        Version: '2012-10-17',
+        Statement: [
+          {
+            Sid: 'OverlyPermissiveFullAdmin',
+            Effect: 'Allow',
+            Action: '*',
+            Resource: '*',
+          },
+        ],
+      },
+      escalation: {
+        Version: '2012-10-17',
+        Statement: [
+          {
+            Sid: 'DeveloperBroadPermissions',
+            Effect: 'Allow',
+            Action: [
+              's3:*',
+              'iam:PassRole',
+              'ec2:RunInstances',
+              'iam:CreateAccessKey',
+            ],
+            Resource: '*',
+          },
+        ],
+      },
+      safe: {
+        Version: '2012-10-17',
+        Statement: [
+          {
+            Sid: 'LeastPrivilegeReportReader',
+            Effect: 'Allow',
+            Action: ['s3:GetObject'],
+            Resource: 'arn:aws:s3:::pbl-student-reports-2026/public/*',
+            Condition: {
+              Bool: {
+                'aws:SecureTransport': 'true',
+              },
+            },
+          },
+        ],
+      },
+    };
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function normalizeArray(val) {
+      if (!val) return [];
+      return Array.isArray(val) ? val : [val];
+    }
+
+    function loadSamplePolicy(key) {
+      const textarea = document.getElementById('policy-input');
+      textarea.value = JSON.stringify(SAMPLE_POLICIES[key], null, 2);
+      runLiveAnalysis();
+    }
+
+    function formatPolicyJSON() {
+      const textarea = document.getElementById('policy-input');
+      const errBox = document.getElementById('json-error-box');
+      try {
+        const parsed = JSON.parse(textarea.value);
+        textarea.value = JSON.stringify(parsed, null, 2);
+        errBox.classList.add('hidden');
+        showToast('JSON formatted cleanly!', 'info');
+      } catch (e) {
+        errBox.textContent = `JSON Syntax Error: ${e.message}`;
+        errBox.classList.remove('hidden');
+      }
+    }
+
+    function analyzeIAMPolicyObject(policyObj) {
+      const findings = [];
+      let score = 0;
+      let wildcardActionCount = 0;
+      let wildcardResourceCount = 0;
+      let sensitiveComboCount = 0;
+
+      const statements = normalizeArray(policyObj.Statement);
+      if (statements.length === 0) {
+        throw new Error('Policy must include a "Statement" array or object.');
+      }
+
+      const allAllowedActions = new Set();
+
+      statements.forEach((stmt, idx) => {
+        const sid = stmt.Sid || `Statement #${idx + 1}`;
+        const effect = (stmt.Effect || '').toLowerCase();
+
+        if (effect !== 'allow') {
+          if (effect === 'deny') {
+            findings.push({
+              severity: 'safe',
+              category: 'Good Practice',
+              item: `${sid} (Explicit Deny)`,
+              why: 'Explicit Deny statements act as strong guardrails that override accidental Allow permissions.',
+              fix: 'Keep explicit Deny guardrails in place to enforce security boundaries.',
+            });
+          }
+          return;
+        }
+
+        const actions = normalizeArray(stmt.Action);
+        const resources = normalizeArray(stmt.Resource);
+        const hasCondition = stmt.Condition && Object.keys(stmt.Condition).length > 0;
+
+        actions.forEach((act) => allAllowedActions.add(String(act).toLowerCase()));
+
+        // 1. Wildcard Actions Check
+        actions.forEach((action) => {
+          const actStr = String(action).trim();
+          if (actStr === '*' || actStr === '*:*') {
+            wildcardActionCount++;
+            score += 55;
+            findings.push({
+              severity: 'critical',
+              category: 'Wildcard Action',
+              item: `"Action": "${actStr}" in ${sid}`,
+              why: 'Grants full administrator access to every single AWS service and API (14,000+ actions), including deleting data and creating hidden backdoor users.',
+              fix: 'Replace "*" with only the exact actions needed (e.g., "s3:GetObject", "dynamodb:Query").',
+            });
+          } else if (actStr.endsWith(':*')) {
+            wildcardActionCount++;
+            const svc = actStr.split(':')[0];
+            score += svc.toLowerCase() === 'iam' ? 40 : 25;
+            findings.push({
+              severity: svc.toLowerCase() === 'iam' ? 'critical' : 'high',
+              category: 'Wildcard Action',
+              item: `"Action": "${actStr}" in ${sid}`,
+              why: `Allows ALL operations on AWS ${svc.toUpperCase()}, including destructive actions like deleting resources or changing access policies.`,
+              fix: `Specify granular ${svc} actions instead of "${actStr}" (for example, read-only Get/List actions).`,
+            });
+          } else if (actStr.includes('*')) {
+            wildcardActionCount++;
+            score += 12;
+            findings.push({
+              severity: 'medium',
+              category: 'Wildcard Action',
+              item: `"Action": "${actStr}" in ${sid}`,
+              why: 'Partial wildcard patterns can unintentionally match sensitive write or administrative APIs added by AWS in the future.',
+              fix: 'Explicitly list each permitted API action rather than using wildcard prefixes.',
+            });
+          }
+        });
+
+        // 2. Wildcard Resources Check
+        resources.forEach((res) => {
+          const resStr = String(res).trim();
+          if (resStr === '*') {
+            wildcardResourceCount++;
+            score += 30;
+            findings.push({
+              severity: 'high',
+              category: 'Wildcard Resource',
+              item: `"Resource": "*" in ${sid}`,
+              why: 'Applies permissions to EVERY resource across the entire AWS account instead of isolating access to a single project bucket or instance.',
+              fix: 'Scope down to exact ARNs such as "arn:aws:s3:::your-project-bucket/folder/*".',
+            });
+          } else if (resStr.endsWith(':::*')) {
+            wildcardResourceCount++;
+            score += 18;
+            findings.push({
+              severity: 'medium',
+              category: 'Wildcard Resource',
+              item: `"Resource": "${resStr}" in ${sid}`,
+              why: 'Grants access across all buckets or assets within the service, expanding blast radius.',
+              fix: 'Restrict the ARN to the specific bucket, table, or prefix required.',
+            });
+          }
+        });
+
+        // 3. Individual Sensitive Privilege Rules
+        const sensitiveRules = [
+          {
+            match: 'iam:createaccesskey',
+            label: 'iam:CreateAccessKey',
+            pts: 28,
+            why: 'Allows creating permanent secret access keys for other IAM users (including Administrators), enabling account takeover.',
+            fix: 'Remove this action or restrict Resource to "${aws:username}" with MFA Condition required.',
+          },
+          {
+            match: 'iam:attachuserpolicy',
+            label: 'iam:AttachUserPolicy',
+            pts: 30,
+            why: 'Lets a user attach AdministratorAccess directly to themselves to instantly escalate privileges.',
+            fix: 'Remove IAM policy modification actions from non-admin developer roles.',
+          },
+          {
+            match: 'iam:putuserpolicy',
+            label: 'iam:PutUserPolicy',
+            pts: 30,
+            why: 'Allows injecting an inline admin policy directly onto any IAM user.',
+            fix: 'Revoke inline policy write permissions and manage policies via reviewed IaC pipelines.',
+          },
+          {
+            match: 'iam:attachrolepolicy',
+            label: 'iam:AttachRolePolicy',
+            pts: 28,
+            why: 'Allows attaching high-privilege policies to existing IAM roles.',
+            fix: 'Restrict to dedicated security automation roles with Permission Boundaries.',
+          },
+        ];
+
+        sensitiveRules.forEach((rule) => {
+          if (actions.some((a) => String(a).toLowerCase() === rule.match)) {
+            sensitiveComboCount++;
+            score += rule.pts;
+            findings.push({
+              severity: 'high',
+              category: 'Sensitive Privilege',
+              item: `${rule.label} in ${sid}`,
+              why: rule.why,
+              fix: rule.fix,
+            });
+          }
+        });
+
+        // Bonus note for missing Condition on broad statements
+        if (!hasCondition && (wildcardActionCount > 0 || wildcardResourceCount > 0)) {
+          score += 5;
+        }
+      });
+
+      // 4. Cross-Action Sensitive Privilege Escalation Combinations
+      const hasPassRole = allAllowedActions.has('iam:passrole') || allAllowedActions.has('iam:*') || allAllowedActions.has('*');
+      const hasEc2Run = allAllowedActions.has('ec2:runinstances') || allAllowedActions.has('ec2:*') || allAllowedActions.has('*');
+      const hasLambdaCreate = allAllowedActions.has('lambda:createfunction') || allAllowedActions.has('lambda:*');
+
+      if (hasPassRole && hasEc2Run && !allAllowedActions.has('*')) {
+        sensitiveComboCount++;
+        score += 32;
+        findings.push({
+          severity: 'critical',
+          category: 'Privilege Escalation Combo',
+          item: 'iam:PassRole + ec2:RunInstances',
+          why: 'Classic AWS escalation path: an attacker can launch a new EC2 server, attach an Admin IAM Role to it, and extract full admin credentials from metadata.',
+          fix: 'Restrict iam:PassRole strictly to specific non-privileged role ARNs and add an "iam:PassedToService": "ec2.amazonaws.com" Condition.',
+        });
+      }
+
+      if (hasPassRole && hasLambdaCreate && !allAllowedActions.has('*')) {
+        sensitiveComboCount++;
+        score += 30;
+        findings.push({
+          severity: 'critical',
+          category: 'Privilege Escalation Combo',
+          item: 'iam:PassRole + lambda:CreateFunction',
+          why: 'Allows deploying malicious serverless code with an elevated IAM role attached to harvest secrets or escalate access.',
+          fix: 'Limit iam:PassRole to a single dedicated Lambda execution role ARN.',
+        });
+      }
+
+      // Clamp score 0 - 100
+      score = Math.min(100, Math.max(0, score));
+
+      // If zero risks detected, add positive confirmation card
+      if (findings.filter((f) => f.severity !== 'safe').length === 0) {
+        findings.unshift({
+          severity: 'safe',
+          category: 'Least Privilege Verified',
+          item: 'Scoped Actions & Specific Resource ARNs',
+          why: 'No wildcards or dangerous privilege escalation combinations were detected. Credentials using this policy have a minimal blast radius.',
+          fix: 'Great job! Continue reviewing IAM policies regularly and keep Condition keys like aws:SecureTransport enforced.',
+        });
+      }
+
+      let severityLevel = 'Safe';
+      if (score >= 75) severityLevel = 'Critical Risk';
+      else if (score >= 45) severityLevel = 'High Risk';
+      else if (score >= 15) severityLevel = 'Medium Risk';
+
+      return {
+        timestamp: new Date().toISOString(),
+        score,
+        severityLevel,
+        counts: {
+          wildcardActions: wildcardActionCount,
+          wildcardResources: wildcardResourceCount,
+          sensitiveCombos: sensitiveComboCount,
+        },
+        findings,
+      };
+    }
+
+    function applyMoodFromScore(score) {
+      if (score >= 65) setCoreMood('critical', `Risk ${score}/100 (Critical)`);
+      else if (score >= 25) setCoreMood('warning', `Risk ${score}/100 (Elevated)`);
+      else setCoreMood('safe', `Risk ${score}/100 (Safe)`);
+    }
+
+    function runLiveAnalysis() {
+      const textarea = document.getElementById('policy-input');
+      const errBox = document.getElementById('json-error-box');
+
+      let parsed;
+      try {
+        parsed = JSON.parse(textarea.value);
+        errBox.classList.add('hidden');
+      } catch (e) {
+        errBox.textContent = `Invalid JSON Policy: ${e.message}`;
+        errBox.classList.remove('hidden');
+        showToast('Fix the JSON syntax error to analyze!', 'danger');
+        return;
+      }
+
+      let result;
+      try {
+        result = analyzeIAMPolicyObject(parsed);
+      } catch (e) {
+        errBox.textContent = `Policy Structure Error: ${e.message}`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      lastAnalysisResult = result;
+
+      // 1. Update Animated SVG Risk Gauge
+      const circumference = 2 * Math.PI * 50; // ~314.16
+      const offset = circumference - (result.score / 100) * circumference;
+      const arc = document.getElementById('risk-gauge-arc');
+      const numEl = document.getElementById('risk-score-number');
+
+      let strokeHex = '#10b981';
+      let badgeStyle = 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40';
+      if (result.score >= 75) {
+        strokeHex = '#f43f5e';
+        badgeStyle = 'bg-rose-500/20 text-rose-200 border-rose-400/45';
+      } else if (result.score >= 45) {
+        strokeHex = '#f97316';
+        badgeStyle = 'bg-orange-500/20 text-orange-200 border-orange-400/45';
+      } else if (result.score >= 15) {
+        strokeHex = '#f59e0b';
+        badgeStyle = 'bg-amber-500/20 text-amber-200 border-amber-400/45';
+      }
+
+      arc.style.strokeDashoffset = offset;
+      arc.style.stroke = strokeHex;
+      numEl.textContent = result.score;
+
+      // 2. Update Severity Badge & Counters
+      const badge = document.getElementById('severity-badge');
+      badge.className = `inline-flex items-center gap-1.5 mt-1 px-3.5 py-1 rounded-full text-sm font-bold border ${badgeStyle}`;
+      badge.textContent = result.severityLevel;
+
+      document.getElementById('count-wildcard-actions').textContent = result.counts.wildcardActions;
+      document.getElementById('count-wildcard-resources').textContent = result.counts.wildcardResources;
+      document.getElementById('count-sensitive-combos').textContent = result.counts.sensitiveCombos;
+      document.getElementById('findings-count-pill').textContent = `${result.findings.length} finding${result.findings.length === 1 ? '' : 's'}`;
+
+      // 3. Render Categorized Findings Cards
+      const listEl = document.getElementById('findings-list');
+      const sevStyles = {
+        critical: { card: 'bg-rose-500/10 border-rose-500/35', tag: 'bg-rose-500/25 text-rose-200', icon: 'alert-octagon', iconColor: 'text-rose-400' },
+        high: { card: 'bg-orange-500/10 border-orange-500/35', tag: 'bg-orange-500/25 text-orange-200', icon: 'alert-triangle', iconColor: 'text-orange-400' },
+        medium: { card: 'bg-amber-500/10 border-amber-500/35', tag: 'bg-amber-500/25 text-amber-200', icon: 'info', iconColor: 'text-amber-400' },
+        safe: { card: 'bg-emerald-500/10 border-emerald-500/35', tag: 'bg-emerald-500/25 text-emerald-200', icon: 'check-circle-2', iconColor: 'text-emerald-400' },
+      };
+
+      listEl.innerHTML = result.findings.map((f) => {
+        const s = sevStyles[f.severity] || sevStyles.medium;
+        return `
+          <div class="rounded-2xl p-4 border ${s.card}">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="${s.icon}" class="w-4 h-4 ${s.iconColor} shrink-0"></i>
+                <span class="font-mono text-xs sm:text-sm font-bold text-white">${escapeHtml(f.item)}</span>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${s.tag}">${escapeHtml(f.category)}</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-200 mb-2 leading-relaxed">
+              <strong class="text-white">Why it's risky:</strong> ${escapeHtml(f.why)}
+            </p>
+            <p class="text-xs sm:text-sm text-emerald-200/95 bg-slate-950/60 rounded-xl px-3 py-2 border border-emerald-500/20">
+              <strong class="text-emerald-300">Least-Privilege Fix:</strong> ${escapeHtml(f.fix)}
+            </p>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+
+      // 4. Dynamically shift 3D Background Core based on live analysis
+      applyMoodFromScore(result.score);
+    }
+
+    function exportReport(format) {
+      if (!lastAnalysisResult) {
+        showToast('Run an analysis first before exporting!', 'warning');
+        return;
+      }
+
+      let content = '';
+      let mime = 'text/plain';
+      let filename = `IAM_Policy_Risk_Report.${format}`;
+
+      if (format === 'json') {
+        content = JSON.stringify(lastAnalysisResult, null, 2);
+        mime = 'application/json';
+      } else {
+        const r = lastAnalysisResult;
+        const lines = [
+          '====================================================',
+          '     CLOUD IAM PERMISSION ANALYZER — RISK REPORT    ',
+          '====================================================',
+          `Generated At      : ${r.timestamp}`,
+          `Risk Score        : ${r.score} / 100`,
+          `Severity Level    : ${r.severityLevel}`,
+          `Wildcard Actions  : ${r.counts.wildcardActions}`,
+          `Wildcard Resources: ${r.counts.wildcardResources}`,
+          `Sensitive Rules   : ${r.counts.sensitiveCombos}`,
+          '----------------------------------------------------',
+          'DETAILED FINDINGS & LEAST-PRIVILEGE GUIDANCE:',
+          '',
+        ];
+        r.findings.forEach((f, i) => {
+          lines.push(`${i + 1}. [${f.category.toUpperCase()}] ${f.item}`);
+          lines.push(`   Why Risky : ${f.why}`);
+          lines.push(`   Fix Advice: ${f.fix}`);
+          lines.push('');
+        });
+        lines.push('====================================================');
+        lines.push('Mode: Read-Only Analysis (Zero Cloud Modifications)');
+        content = lines.join('\n');
+      }
+
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast(`Exported ${filename} successfully!`, 'success');
+    }
+
+    /* =========================================================================
+       8. INITIALIZATION ON WINDOW LOAD
+    ========================================================================= */
+    window.onload = function () {
+      // Initialize icons
+      lucide.createIcons();
+
+      // Initialize interactive modules & live demo sample
+      selectModule(0);
+      loadSamplePolicy('escalation');
+
+      // Reset mood cleanly back to Slide 0 Guard Mode on initial open
+      updateActiveSlideUI(0);
+      setCoreMood('default', 'Guard Mode');
+
+      // Setup Scroll Observer & Three.js 3D Core Animation Loop
+      setupScrollObserver();
+      initThreeScene();
+      animate();
+    };
+  </script>
+</body>
+</html>
